@@ -32,4 +32,9 @@ public class InMemoryOfferingRepository implements OfferingRepository {
      * @param state offering aggregate to store
      */
     public void add(OfferingState state) { offerings.put(state.offeringId(), state); }
+
+    /** Adds an offering without replacing an existing entry with the same ID. */
+    @Override public boolean addIfAbsent(OfferingState state) {
+        return offerings.putIfAbsent(state.offeringId(), state) == null;
+    }
 }

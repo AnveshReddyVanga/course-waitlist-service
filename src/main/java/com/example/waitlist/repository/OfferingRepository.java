@@ -12,4 +12,12 @@ public interface OfferingRepository {
      * @return matching aggregate, if present
      */
     Optional<OfferingState> findById(String offeringId);
+
+    /**
+     * Adds an offering only when its identifier is not already registered.
+     *
+     * @param state offering state to add
+     * @return {@code true} when the offering was added
+     */
+    boolean addIfAbsent(OfferingState state);
 }

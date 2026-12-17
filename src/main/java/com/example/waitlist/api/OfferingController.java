@@ -6,13 +6,19 @@ import com.example.waitlist.application.OfferingQueryService;
 import com.example.waitlist.application.WaitlistPromotionService;
 import com.example.waitlist.application.result.*;
 import com.example.waitlist.api.dto.CapacityRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /** Exposes offering capacity, summary, waitlist, and promotion operations over HTTP. */
 @RestController
 @RequestMapping("/api/offerings/{offeringId}")
+@Validated
+@Tag(name = "Offerings", description = "Offering capacity, summary, and waitlist operations")
 public class OfferingController {
     private final OfferingCapacityService capacityService;
     private final OfferingQueryService queryService;
@@ -38,7 +44,12 @@ public class OfferingController {
      * @return updated capacity and offering counts
      */
     @PatchMapping("/capacity")
-    public CapacityUpdateResult updateCapacity(@PathVariable String offeringId, @Valid @RequestBody CapacityRequest request) {
+    @Operation(
+            summary = "Update offering capacity",
+            description = "Changes seat capacity. An increase triggers waitlist promotion.")
+    public CapacityUpdateResult updateCapacity(
+            @PathVariable @NotBlank(message = "offeringId must not be blank") String offeringId,
+            @Valid @RequestBody CapacityRequest request) {
         return capacityService.updateCapacity(offeringId, request.capacity());
     }
 
@@ -49,7 +60,11 @@ public class OfferingController {
      * @return promotion outcome
      */
     @PostMapping("/waitlist/promote")
-    public PromotionResult promote(@PathVariable String offeringId) { return promotionService.promote(offeringId); }
+    @Operation(summary = "Retry waitlist promotion")
+    public PromotionResult promote(
+            @PathVariable @NotBlank(message = "offeringId must not be blank") String offeringId) {
+        return promotionService.promote(offeringId);
+    }
 
     /**
      * Returns the current capacity and enrollment summary.
@@ -58,7 +73,11 @@ public class OfferingController {
      * @return offering counts and available seats
      */
     @GetMapping
-    public OfferingSummary summary(@PathVariable String offeringId) { return queryService.summary(offeringId); }
+    @Operation(summary = "Get offering summary")
+    public OfferingSummary summary(
+            @PathVariable @NotBlank(message = "offeringId must not be blank") String offeringId) {
+        return queryService.summary(offeringId);
+    }
 
     /**
      * Returns waitlisted learners in queue order with one-based positions.
@@ -67,5 +86,9 @@ public class OfferingController {
      * @return waitlist positions in FIFO order
      */
     @GetMapping("/waitlist")
-    public List<WaitlistPosition> waitlist(@PathVariable String offeringId) { return queryService.waitlist(offeringId); }
+    @Operation(summary = "Get waitlist in FIFO order")
+    public List<WaitlistPosition> waitlist(
+            @PathVariable @NotBlank(message = "offeringId must not be blank") String offeringId) {
+        return queryService.waitlist(offeringId);
+    }
 }

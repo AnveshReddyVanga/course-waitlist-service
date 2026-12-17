@@ -22,18 +22,19 @@ Do not generate the entire application in one AI prompt.
 |---|---|---|
 | 1 | Create Java 21 Spring Boot Maven project | Buildable skeleton |
 | 2 | Add domain models and enums | Offering, enrollment, waitlist models |
-| 3 | Define repository and eligibility interfaces | Abstractions |
-| 4 | Implement in-memory offering aggregate/repository | Encapsulated state |
-| 5 | Implement enrollment use case | Enroll or waitlist behavior |
-| 6 | Implement strict FIFO promotion | Queue-head policy |
-| 7 | Implement drop use case | Drop and promotion |
-| 8 | Implement dynamic capacity update | Increase/decrease behavior |
-| 9 | Add explicit promotion retry | Eligibility-change handling |
-| 10 | Add REST controllers and DTOs | API contract |
-| 11 | Add exception mapping and validation | Consistent errors |
-| 12 | Add unit and API tests | Acceptance evidence |
-| 13 | Add concurrency test | No overbooking evidence |
-| 14 | Review, document, and package | Submission-ready project |
+| 3 | Define repository, eligibility, and learner-registry interfaces | Abstractions |
+| 4 | Implement in-memory offering repository and learner eligibility registry | Multiple offerings and registered learners |
+| 5 | Implement offering creation and learner registration use cases | Unique catalog records |
+| 6 | Implement enrollment use case | Enroll or waitlist behavior |
+| 7 | Implement strict FIFO promotion | Queue-head policy |
+| 8 | Implement drop use case | Drop and promotion |
+| 9 | Implement dynamic capacity update | Increase/decrease behavior |
+| 10 | Add explicit promotion retry | Eligibility-change handling |
+| 11 | Add REST controllers and validated DTOs | API contract |
+| 12 | Add exception mapping and validation | Consistent errors |
+| 13 | Add unit and API tests | Acceptance evidence |
+| 14 | Add concurrency test | No overbooking evidence |
+| 15 | Review, document, and package | Submission-ready project |
 
 ## 3. Suggested class/interface contracts
 
@@ -46,6 +47,11 @@ public interface EligibilityStrategy {
 
 public interface OfferingRepository {
     Optional<OfferingState> findById(String offeringId);
+    boolean addIfAbsent(OfferingState state);
+}
+
+public interface LearnerRegistry {
+    boolean register(String learnerId, boolean eligible);
 }
 
 public interface EnrollmentService {
@@ -68,6 +74,8 @@ Repository access to mutable state must remain controlled. Do not expose interna
 
 - Use constructor injection.
 - Use DTOs for API requests and responses.
+- Create offerings and register learners through catalog APIs; reject duplicate IDs.
+- Require eligibility explicitly when registering learners.
 - Use an enum for registration status.
 - Use `ArrayDeque` for FIFO queue operations.
 - Use a per-offering `ReentrantLock`.
@@ -89,6 +97,7 @@ Repository access to mutable state must remain controlled. Do not expose interna
 
 ### Gate C — API
 - Endpoints match `03-api-contract.md`.
+- Offering creation and learner registration validate required fields and reject duplicate IDs.
 - Invalid input and domain errors map consistently.
 
 ### Gate D — Concurrency
@@ -139,3 +148,9 @@ from version control.
 - Push the feature branch and merge it into `develop` through a pull request after checks pass.
 - Promote tested `develop` changes into `main` through a pull request when ready.
 - Do not rewrite published branch history to correct an earlier direct push.
+
+## 10. Assessment role terminology
+
+Use “engineer” to refer to the person implementing and reviewing this project in
+assessment-facing documentation. Use “learner” for people enrolling in the course
+offering; avoid ambiguous role labels.

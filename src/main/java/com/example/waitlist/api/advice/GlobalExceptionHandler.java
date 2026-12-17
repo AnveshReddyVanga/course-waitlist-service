@@ -2,6 +2,7 @@ package com.example.waitlist.api.advice;
 
 import com.example.waitlist.exception.ApiError;
 import com.example.waitlist.exception.ApiException;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -12,6 +13,14 @@ import org.springframework.http.HttpStatus;
 /** Maps application and request errors to consistent HTTP error responses. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiError> handleConstraintViolation(ConstraintViolationException ex) {
+        String message = ex.getConstraintViolations().stream()
+                .findFirst()
+                .map(violation -> violation.getMessage())
+                .orElse("Request validation failed");
+        return ResponseEntity.badRequest().body(new ApiError("INVALID_REQUEST", message));
+    }
     /**
      * Converts an application exception using its declared status and error code.
      *
