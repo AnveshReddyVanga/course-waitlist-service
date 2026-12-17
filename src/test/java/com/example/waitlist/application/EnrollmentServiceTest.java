@@ -69,6 +69,21 @@ class EnrollmentServiceTest {
         assertEquals(List.of("T003"), promotion.promote("TEST").promotedLearnerIds());
     }
 
+    @Test void explicitRetryRetainsIneligibleHeadAndBlocksLaterLearners() {
+        enrollment.enroll("TEST", "T001"); enrollment.enroll("TEST", "T002");
+        enrollment.enroll("TEST", "T003"); enrollment.enroll("TEST", "T004");
+        eligibility.setEligible("T003", false);
+        enrollment.drop("TEST", "T001");
+
+        var result = promotion.promote("TEST");
+        var state = repository.findById("TEST").orElseThrow();
+
+        assertTrue(result.promotedLearnerIds().isEmpty());
+        assertTrue(result.blockedByIneligibleLearner());
+        assertEquals(List.of("T003", "T004"), state.waitlistSnapshot().stream().map(entry -> entry.learnerId()).toList());
+        assertFalse(state.isEnrolled("T004"));
+    }
+
     @Test void capacityIncreaseTriggersPromotionAndDecreasePreservesEnrollments() {
         enrollment.enroll("TEST", "T001"); enrollment.enroll("TEST", "T002"); enrollment.enroll("TEST", "T003");
         capacity.updateCapacity("TEST", 3);
@@ -88,6 +103,34 @@ class EnrollmentServiceTest {
         enrollment.drop("TEST", "T001");
         assertThrows(ApiException.class, () -> enrollment.drop("TEST", "T001"));
         assertEquals(0, repository.findById("TEST").orElseThrow().enrolledCount());
+    }
+
+    @Test void droppingLearnerWhoIsNotEnrolledDoesNotMutateState() {
+        enrollment.enroll("TEST", "T001");
+        enrollment.enroll("TEST", "T002");
+        enrollment.enroll("TEST", "T003");
+
+        assertThrows(ApiException.class, () -> enrollment.drop("TEST", "T004"));
+        var state = repository.findById("TEST").orElseThrow();
+        assertEquals(2, state.enrolledCount());
+        assertEquals(List.of("T003"), state.waitlistSnapshot().stream().map(entry -> entry.learnerId()).toList());
+    }
+
+    @Test void learnerCanEnrollAgainAfterDropping() {
+        assertEquals(EnrollmentStatus.ENROLLED, enrollment.enroll("TEST", "T001").status());
+        enrollment.drop("TEST", "T001");
+
+        assertEquals(EnrollmentStatus.ENROLLED, enrollment.enroll("TEST", "T001").status());
+        assertTrue(repository.findById("TEST").orElseThrow().isEnrolled("T001"));
+    }
+
+    @Test void zeroCapacityWaitlistsEligibleLearner() {
+        capacity.updateCapacity("TEST", 0);
+
+        assertEquals(EnrollmentStatus.WAITLISTED, enrollment.enroll("TEST", "T001").status());
+        var state = repository.findById("TEST").orElseThrow();
+        assertEquals(0, state.enrolledCount());
+        assertEquals(1, state.waitlistCount());
     }
 
     @Test void rejectsIneligibleEnrollment() {
@@ -115,6 +158,45 @@ class EnrollmentServiceTest {
             assertTrue(state.enrolledLearnerIds().stream().noneMatch(id -> state.waitlistSnapshot().stream().anyMatch(w -> w.learnerId().equals(id))));
         } finally {
             start.countDown(); executor.shutdownNow();
+        }
+    }
+
+    @Test void concurrentDropsPromoteDistinctLearnersInFifoOrder() throws Exception {
+        enrollment.enroll("TEST", "T001");
+        enrollment.enroll("TEST", "T002");
+        enrollment.enroll("TEST", "T003");
+        enrollment.enroll("TEST", "T004");
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            Future<String> first = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return enrollment.drop("TEST", "T001").promotedLearnerId();
+            });
+            Future<String> second = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return enrollment.drop("TEST", "T002").promotedLearnerId();
+            });
+
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            start.countDown();
+            List<String> promoted = List.of(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS));
+            var state = repository.findById("TEST").orElseThrow();
+
+            assertEquals(List.of("T003", "T004"), promoted.stream().sorted().toList());
+            assertEquals(2, state.enrolledCount());
+            assertTrue(state.isEnrolled("T003"));
+            assertTrue(state.isEnrolled("T004"));
+            assertTrue(state.isWaitlistEmpty());
+            assertTrue(state.enrolledLearnerIds().stream().noneMatch(id ->
+                    state.waitlistSnapshot().stream().anyMatch(entry -> entry.learnerId().equals(id))));
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
         }
     }
 }

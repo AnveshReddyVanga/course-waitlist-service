@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 
 /**
  * Owns an offering's mutable enrollment and FIFO waitlist state.
@@ -24,7 +26,9 @@ public final class OfferingState {
      * @param offeringId stable offering identifier
      * @param capacity initial non-negative capacity
      */
-    public OfferingState(String offeringId, int capacity) {
+    public OfferingState(
+            @NotBlank(message = "offeringId must not be blank") String offeringId,
+            @Min(value = 0, message = "capacity must not be negative") int capacity) {
         this.offering = new CourseOffering(offeringId, capacity);
     }
 
@@ -85,14 +89,20 @@ public final class OfferingState {
      *
      * @param entry waitlist entry to append
      */
-    public void addWaitlistEntry(WaitlistEntry entry) { waitlist.addLast(entry); }
+    public void addWaitlistEntry(WaitlistEntry entry) {
+        if (entry == null) throw new IllegalArgumentException("waitlist entry must not be null");
+        waitlist.addLast(entry);
+    }
 
     /**
      * Adds or replaces the active enrollment for the learner.
      *
      * @param enrollment enrollment to store
      */
-    public void addEnrollment(Enrollment enrollment) { enrollments.put(enrollment.learnerId(), enrollment); }
+    public void addEnrollment(Enrollment enrollment) {
+        if (enrollment == null) throw new IllegalArgumentException("enrollment must not be null");
+        enrollments.put(enrollment.learnerId(), enrollment);
+    }
 
     /**
      * Removes and returns the learner's active enrollment, or {@code null} if absent.

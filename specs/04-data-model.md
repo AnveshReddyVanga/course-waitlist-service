@@ -1,30 +1,30 @@
 # Course Waitlist Management — Data Model and State
 
 **Version:** 1.0  
-**Storage:** In-memory, single offering
+**Storage:** In-memory, multiple offerings and learner eligibility records
 
 ## 1. Logical entities
 
 ### CourseOffering
 | Field | Type | Constraint |
 |---|---|---|
-| offeringId | String | Required, nonblank |
-| capacity | int | Must be >= 0 |
+| offeringId | String | `@NotBlank`; constructor rejects null or blank |
+| capacity | int | `@Min(0)`; constructor/mutator rejects negative values |
 
 ### Enrollment
 | Field | Type | Constraint |
 |---|---|---|
-| offeringId | String | Required |
-| learnerId | String | Required |
-| status | EnrollmentStatus | Required |
+| offeringId | String | `@NotBlank`; constructor rejects null or blank |
+| learnerId | String | `@NotBlank`; constructor rejects null or blank |
+| status | EnrollmentStatus | `@NotNull`; constructor rejects null |
 | createdAt | Instant (optional) | Informational |
 
 ### WaitlistEntry
 | Field | Type | Constraint |
 |---|---|---|
-| offeringId | String | Required |
-| learnerId | String | Required |
-| sequence | long | Monotonically increasing |
+| offeringId | String | `@NotBlank`; constructor rejects null or blank |
+| learnerId | String | `@NotBlank`; constructor rejects null or blank |
+| sequence | long | `@Positive`; monotonically increasing within the offering |
 | createdAt | Instant (optional) | Informational |
 
 ### EnrollmentStatus
@@ -32,9 +32,12 @@
 - `WAITLISTED`
 - `DROPPED`
 
+### Learner eligibility
+Learner IDs are registered in the in-memory eligibility registry as a mapping from unique learner ID to an explicit eligibility boolean. The registry seeds demo learners `L001` through `L020` as eligible. New learner registrations must supply eligibility; unknown learner IDs are ineligible.
+
 ## 2. Aggregate state
 
-One `OfferingState` is the consistency boundary:
+Each offering has an independent `OfferingState` consistency boundary:
 
 ```java
 final class OfferingState {
@@ -56,7 +59,7 @@ This is illustrative; implementation visibility and constructors should preserve
 4. Queue order is sequence order.
 5. Capacity is non-negative.
 6. Enrollment count may temporarily exceed the newly reduced capacity because existing enrollments are preserved.
-7. A candidate at the waitlist head is not removed unless successfully promoted or explicitly removed through a separately defined operation. This assessment does not require a waitlist-cancel endpoint.
+7. A learner at the waitlist head is not removed unless successfully promoted or explicitly removed through a separately defined operation. This assessment does not require a waitlist-cancel endpoint.
 
 ## 4. In-memory representation
 

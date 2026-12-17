@@ -1,17 +1,39 @@
 # Course Waitlist Management — API Contract
 
 **Version:** 1.0  
-**Base path:** `/api/offerings`
+**Base path:** `/api`
 
 ## 1. Conventions
 
 - Content type: `application/json`.
 - IDs are nonblank strings.
 - Capacity is an integer greater than or equal to zero.
-- All endpoints operate on the single configured offering, while retaining an offering ID in the route for a clear resource boundary.
+- Offering-specific endpoints use the offering ID as a route parameter.
 - Responses use stable status and message fields.
 
-## 2. Enroll a learner
+## 2. Create an offering
+
+`POST /api/offerings`
+
+Request body:
+```json
+{"offeringId":"MATH201","capacity":25}
+```
+
+Returns `201 Created` with an empty offering summary. Offering IDs must be unique; a duplicate returns `409 Conflict` with `OFFERING_ALREADY_EXISTS`. Blank IDs or negative/missing capacity return `400 Bad Request`.
+
+## 3. Register a learner
+
+`POST /api/learners`
+
+Request body:
+```json
+{"learnerId":"L021","eligible":true}
+```
+
+Returns `201 Created`. The eligibility value is required and represents whether the learner satisfies the prerequisite. Duplicate learner IDs return `409 Conflict` with `LEARNER_ALREADY_EXISTS`; invalid or missing fields return `400 Bad Request`.
+
+## 4. Enroll a learner
 
 `POST /api/offerings/{offeringId}/enrollments/{learnerId}`
 
@@ -45,7 +67,7 @@ HTTP `202 Accepted`
 - `409 Conflict`: learner is already enrolled or waitlisted.
 - `422 Unprocessable Entity`: prerequisite not satisfied.
 
-## 3. Drop an enrollment
+## 5. Drop an enrollment
 
 `DELETE /api/offerings/{offeringId}/enrollments/{learnerId}`
 
@@ -69,7 +91,7 @@ Errors:
 
 The response may include a `promotedLearnerId` when promotion occurs; otherwise omit it or return null consistently.
 
-## 4. Update capacity
+## 6. Update capacity
 
 `PATCH /api/offerings/{offeringId}/capacity`
 
@@ -103,7 +125,7 @@ Rules:
 - Increasing capacity triggers promotion.
 - Decreasing capacity does not remove existing enrollments.
 
-## 5. Retry waitlist promotion
+## 7. Retry waitlist promotion
 
 `POST /api/offerings/{offeringId}/waitlist/promote`
 
@@ -133,7 +155,7 @@ If the queue head is ineligible:
 
 This endpoint exists to retry promotion after eligibility changes. It must apply the same strict FIFO policy.
 
-## 6. Get offering summary
+## 8. Get offering summary
 
 `GET /api/offerings/{offeringId}`
 
@@ -151,7 +173,7 @@ HTTP `200 OK`
 
 `availableSeats` must be calculated as `max(0, capacity - enrolledCount)`; if enrollment exceeds capacity after a reduction, return zero.
 
-## 7. Get waitlist
+## 9. Get waitlist
 
 `GET /api/offerings/{offeringId}/waitlist`
 
@@ -175,7 +197,7 @@ HTTP `200 OK`
 
 The response order must match the actual FIFO queue order. Do not expose mutable internal collection objects.
 
-## 8. Error response
+## 10. Error response
 
 Use one consistent shape:
 
@@ -194,10 +216,15 @@ Suggested codes:
 - `LEARNER_NOT_ENROLLED`
 - `INVALID_CAPACITY`
 
-## 9. API design notes
+## 11. API design notes
 
 - Do not return stack traces or internal implementation details.
-- Validate path and body inputs at the API boundary.
+- Validate path and body inputs at the API boundary with Jakarta Bean Validation:
+  - `offeringId` and `learnerId` use `@NotBlank`.
+  - Capacity uses `@NotNull` and `@Min(0)`.
+- Missing or malformed values return HTTP `400 Bad Request` with the `INVALID_REQUEST` error shape.
 - Keep business validation in the application/domain layer.
 - Use DTOs rather than exposing domain objects directly.
+- Swagger UI is available at `/swagger-ui.html`.
+- Machine-readable OpenAPI documentation is available at `/v3/api-docs`.
 - The assessment does not require authentication or authorization.
