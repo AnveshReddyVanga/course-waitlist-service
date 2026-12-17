@@ -130,3 +130,12 @@ Adjust based on actual implementation and test results.
 The repository should include application source, tests, Maven configuration, README,
 and specifications. Exclude generated Maven output and IDE-specific workspace files
 from version control.
+
+## 9. Branch workflow
+
+- Keep `main` as the primary, stable branch; do not push feature work directly to it.
+- Use `develop` as the integration branch for completed and reviewed feature work.
+- Create each task branch from the latest `develop` using `feature/<short-description>`.
+- Push the feature branch and merge it into `develop` through a pull request after checks pass.
+- Promote tested `develop` changes into `main` through a pull request when ready.
+- Do not rewrite published branch history to correct an earlier direct push.
