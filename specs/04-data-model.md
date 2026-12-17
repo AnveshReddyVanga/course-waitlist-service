@@ -56,7 +56,7 @@ This is illustrative; implementation visibility and constructors should preserve
 4. Queue order is sequence order.
 5. Capacity is non-negative.
 6. Enrollment count may temporarily exceed the newly reduced capacity because existing enrollments are preserved.
-7. A candidate at the waitlist head is not removed unless successfully promoted or explicitly removed through a separately defined operation. This assessment does not require a waitlist-cancel endpoint.
+7. A learner at the waitlist head is not removed unless successfully promoted or explicitly removed through a separately defined operation. This assessment does not require a waitlist-cancel endpoint.
 
 ## 4. In-memory representation
 

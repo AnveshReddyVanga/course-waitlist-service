@@ -138,14 +138,14 @@ The eligibility lookup must have a documented consistency assumption. For the as
 
 ```text
 while enrolledCount < capacity and waitlist is not empty:
-    candidate = waitlist.peekFirst()
-    if candidate is ineligible:
-        stop; retain candidate at queue head
-    remove candidate from waitlist
-    create active enrollment for candidate
+    learnerAtHead = waitlist.peekFirst()
+    if learnerAtHead is ineligible:
+        stop; retain learnerAtHead at queue head
+    remove learnerAtHead from waitlist
+    create active enrollment for learnerAtHead
 ```
 
-A candidate is removed only after eligibility succeeds. This prevents loss of the queue-head entry when promotion is blocked. New eligible enrollment requests append to the tail whenever a waitlist already exists, even if a seat is vacant because the head is blocking promotion; this preserves strict FIFO and prevents bypass.
+A learner is removed only after eligibility succeeds. This prevents loss of the queue-head entry when promotion is blocked. New eligible enrollment requests append to the tail whenever a waitlist already exists, even if a seat is vacant because the head is blocking promotion; this preserves strict FIFO and prevents bypass.
 
 ## 9. Capacity algorithm
 

@@ -16,7 +16,7 @@
 - A per-offering `ReentrantLock` protects complete state transitions, including promotion.
 - Strategy Pattern isolates prerequisite evaluation; Repository Pattern abstracts storage; the application service acts as a Facade-style use-case boundary.
 - An enum is used for enrollment status instead of introducing a full State Pattern.
-- Strict FIFO retains an ineligible queue head and blocks later candidates. New arrivals do not bypass an existing queue.
+- Strict FIFO retains an ineligible queue head and blocks later waitlisted learners. New arrivals do not bypass an existing queue.
 - Capacity reduction never removes current learners; available seats are `max(0, capacity - enrolledCount)`.
 
 ## Verification approach

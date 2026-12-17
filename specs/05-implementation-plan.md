@@ -139,3 +139,9 @@ from version control.
 - Push the feature branch and merge it into `develop` through a pull request after checks pass.
 - Promote tested `develop` changes into `main` through a pull request when ready.
 - Do not rewrite published branch history to correct an earlier direct push.
+
+## 10. Assessment role terminology
+
+Use “engineer” to refer to the person implementing and reviewing this project in
+assessment-facing documentation. Use “learner” for people enrolling in the course
+offering; avoid ambiguous role labels.
