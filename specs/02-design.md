@@ -8,7 +8,7 @@
 Use a small layered Spring Boot application:
 
 1. **API layer:** REST controllers, request validation, response mapping.
-2. **Application layer:** enrollment, drop, capacity update, and promotion use cases.
+2. **Application layer:** catalog creation, learner registration, enrollment, drop, capacity update, and promotion use cases.
 3. **Domain layer:** offering state, enrollment, waitlist entry, and business rules.
 4. **Infrastructure layer:** in-memory repository and eligibility implementation.
 
@@ -19,13 +19,17 @@ Controllers must not contain business rules. Business services must depend on in
 ```text
 com.example.waitlist
 ├── api
+│   ├── CatalogController
 │   ├── EnrollmentController
 │   ├── OfferingController
 │   ├── dto
-│   │   └── CapacityRequest
+│   │   ├── CapacityRequest
+│   │   ├── CreateOfferingRequest
+│   │   └── RegisterLearnerRequest
 │   └── advice
 │       └── GlobalExceptionHandler
 ├── application
+│   ├── CatalogService
 │   ├── EnrollmentService
 │   ├── WaitlistPromotionService
 │   └── OfferingCapacityService
@@ -38,7 +42,8 @@ com.example.waitlist
 │   └── exception
 ├── eligibility
 │   ├── EligibilityStrategy
-│   └── PrerequisiteEligibilityStrategy
+│   ├── LearnerRegistry
+│   └── InMemoryEligibilityStrategy
 └── infrastructure
     └── InMemoryOfferingRepository
 ```
@@ -47,12 +52,15 @@ com.example.waitlist
 
 | Component | Responsibility |
 |---|---|
+| CatalogController | Accept offering creation and learner registration requests with validated DTOs. |
+| CatalogService | Create unique offerings and register learners with explicit eligibility. |
 | EnrollmentController | Accept enrollment and drop requests; delegate to application services. |
 | OfferingController | Read offering state, update capacity, and request promotion retry. |
 | EnrollmentService | Validate request and coordinate enrollment/drop use cases. |
 | WaitlistPromotionService | Apply strict FIFO promotion policy. |
 | OfferingCapacityService | Validate and update capacity; trigger promotion after increase. |
 | EligibilityStrategy | Abstract prerequisite eligibility evaluation. |
+| LearnerRegistry | Register unique learner IDs and their eligibility. |
 | InMemoryOfferingRepository | Own and retrieve in-memory offering state. |
 | GlobalExceptionHandler | Convert application exceptions to consistent HTTP responses. |
 
@@ -160,7 +168,17 @@ A learner is removed only after eligibility succeeds. This prevents loss of the 
 
 Use domain/application exceptions for not found, duplicate registration, not enrolled, invalid capacity, and invalid input. Map them consistently in the API layer.
 
-## 11. Tradeoffs and limitations
+## 11. Validation
+
+- Validate controller path variables with Jakarta Bean Validation annotations:
+  - `offeringId`: `@NotBlank`
+  - `learnerId`: `@NotBlank`
+- Validate capacity request bodies with `@NotNull` and `@Min(0)`.
+- Apply the same constraints to model fields or record components with `@NotBlank`, `@NotNull`, `@Min`, and `@Positive` where appropriate.
+- Bean Validation annotations describe and validate API/model data, but they do not execute automatically during direct Java construction. Constructors and mutators must therefore retain explicit defensive checks for domain invariants.
+- Map validation failures to HTTP `400 Bad Request` with `INVALID_REQUEST`.
+
+## 12. Tradeoffs and limitations
 
 - State is lost on process restart.
 - A JVM lock does not coordinate multiple application instances.
@@ -168,18 +186,18 @@ Use domain/application exceptions for not found, duplicate registration, not enr
 - Strict FIFO can leave seats unused when the head learner is ineligible.
 - A real distributed implementation would require persistence-level transaction/locking or another coordination mechanism.
 
-## 12. Verification
+## 13. Verification
 
 Test service behavior independently and test REST mappings separately. Include a concurrency test that submits more enrollment requests than available seats and verifies that active enrollment never exceeds capacity.
 
-## 13. Environment profiles
+## 14. Environment profiles
 
 The default `application.yml` contains shared application settings. The optional `dev`
 profile increases logging for `com.example.waitlist` during local development. Do not
 activate it by default; enable it explicitly with `SPRING_PROFILES_ACTIVE=dev` or the
 equivalent Spring Boot run argument.
 
-## 14. Source documentation
+## 15. Source documentation
 
 Add concise Javadocs to production classes and public methods to describe their
 responsibilities, contracts, return values, and meaningful side effects. Document

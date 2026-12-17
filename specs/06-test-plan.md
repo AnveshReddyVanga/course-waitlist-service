@@ -91,14 +91,34 @@ Use a bounded executor, synchronization barrier/latch, and timeouts so tests do 
 ## 6. API tests
 
 Verify:
+- Offering creation returns `201` and an empty summary.
+- Duplicate offering IDs return `409`; blank IDs and missing/negative capacity return `400`.
+- Learner registration returns `201` with the supplied eligibility.
+- Duplicate learner IDs return `409`; blank IDs and missing eligibility return `400`.
+- A newly registered eligible learner can enroll in a newly created offering; an ineligible learner is rejected.
+- Capacity zero accepts creation but enrollment of an eligible learner results in waitlisting.
+- Explicit promotion retry endpoint promotes a queue head after the learner becomes eligible.
 - Correct HTTP status and response body for enrollment.
 - Correct HTTP status for drop.
 - Capacity validation and update response.
+- Missing and negative capacity return HTTP `400` with `INVALID_REQUEST`.
+- Blank path IDs return HTTP `400` with `INVALID_REQUEST`.
 - Waitlist ordering in GET response.
 - Offering not found behavior.
 - Consistent error JSON from the exception handler.
 
-## 7. Invariant assertions
+## 7. Catalog service tests
+
+- Creating an offering stores an empty offering with the requested capacity.
+- Creating an offering with a duplicate ID fails without replacing the existing offering.
+- Registering a learner preserves the explicit eligibility value.
+- Registering a duplicate learner ID fails without changing existing eligibility.
+- A learner who drops an enrollment can request enrollment again when eligible and capacity is available.
+- A drop by a learner who is not enrolled fails without changing enrollment or waitlist state.
+- An explicit retry with an ineligible queue head keeps the head in place and does not promote later learners.
+- Concurrent drops for different enrolled learners promote distinct learners in FIFO order.
+
+## 8. Invariant assertions
 
 After each state-changing test, assert:
 1. No duplicate learner IDs in active enrollment.
@@ -109,7 +129,7 @@ After each state-changing test, assert:
 6. Capacity is non-negative.
 7. If enrollment count exceeds capacity, it is only because capacity was reduced; no additional direct enrollment occurred.
 
-## 8. Test execution evidence
+## 9. Test execution evidence
 
 Record the actual commands and results in the final README/submission. Suggested commands:
 

@@ -4,16 +4,18 @@
 **Status:** Approved  
 **Stack:** Java 21, Spring Boot, Maven  
 **Persistence:** In-memory  
-**Scope:** One course offering
+**Scope:** Multiple in-memory course offerings and learner records
 
 ## 1. Objective
 
-Implement one bounded course-registration service supporting learner enrollment, dropping, dynamic capacity changes, and FIFO waitlist promotion. The implementation must validate prerequisites, prevent duplicate registrations, preserve state consistency, and handle concurrent requests safely.
+Implement a bounded course-registration service supporting offering creation, learner registration, enrollment, dropping, dynamic capacity changes, and FIFO waitlist promotion. The implementation must validate prerequisites, prevent duplicate registrations, preserve state consistency, and handle concurrent requests safely.
 
 ## 2. Scope
 
 ### In scope
-- Enroll eligible learners in one course offering.
+- Create offerings with unique IDs and non-negative capacities.
+- Register learners with explicit prerequisite eligibility.
+- Enroll eligible learners in a course offering.
 - Add eligible learners to a waitlist when no seat is available.
 - Prevent duplicate enrollment and waitlist entries.
 - Drop an enrolled learner.
@@ -25,13 +27,13 @@ Implement one bounded course-registration service supporting learner enrollment,
 
 ### Out of scope
 - Frontend, course catalog, payments, authentication, identity integrations.
-- Multi-term or multi-offering registration.
+- Multi-term registration and persistent learner accounts.
 - External database, distributed deployment, and distributed locking.
 - Configurable prerequisite or queue-policy engines.
 
 ## 3. Terminology
 
-- **Offering:** The single course instance managed by the service.
+- **Offering:** A course instance with a unique offering ID and capacity.
 - **Enrolled learner:** A learner currently holding a seat.
 - **Waitlisted learner:** An eligible learner waiting for a seat.
 - **Eligible:** A learner who satisfies the offering's prerequisite rule at the time of evaluation.
@@ -56,19 +58,26 @@ Implement one bounded course-registration service supporting learner enrollment,
 | FR-13 | Provide an explicit promotion-retry operation for changed eligibility. |
 | FR-14 | Reject negative capacity. |
 | FR-15 | Return clear results for invalid, duplicate, and not-found operations. |
+| FR-16 | Create offerings with unique IDs and non-negative capacities. |
+| FR-17 | Register learners with unique IDs and explicitly supplied eligibility. |
 
 ## 5. Business rules and assumptions
 
 ### 5.1 Enrollment
 1. The offering must exist.
-2. Learner ID must be valid and nonblank.
-3. The learner must satisfy the prerequisite when requesting enrollment.
+2. Learner ID must be valid and nonblank. API validation must use `@NotBlank`; direct domain construction must also reject null or blank IDs.
+3. The learner must be registered and satisfy the prerequisite when requesting enrollment.
 4. A learner may have only one active registration per offering.
 5. If `enrolledCount < capacity`, enroll the learner.
 6. Otherwise, add the learner to the waitlist.
 7. An enrollment request for a learner already enrolled or waitlisted is a conflict and must not mutate state.
 
-### 5.2 Waitlist and promotion
+### 5.2 Catalog registration
+1. Offering IDs and learner IDs must be unique within their respective registries.
+2. Offering creation requires a nonblank ID and a non-negative initial capacity.
+3. Learner registration requires a nonblank ID and an explicit eligibility value.
+
+### 5.3 Waitlist and promotion
 1. The waitlist is FIFO.
 2. Only eligible learners may join the waitlist.
 3. Promotion is attempted while a seat is available and the queue is nonempty.
@@ -78,14 +87,14 @@ Implement one bounded course-registration service supporting learner enrollment,
 7. Do not bypass an ineligible learner.
 8. An explicit retry may be invoked after eligibility changes.
 
-### 5.3 Drop
+### 5.4 Drop
 1. Only an enrolled learner can drop.
 2. A successful drop releases one seat.
 3. Promotion is attempted immediately after the drop.
 4. If the queue head is ineligible, the seat remains vacant.
 5. Dropping a learner who is not enrolled returns a conflict/not-enrolled result and does not mutate state.
 
-### 5.4 Dynamic capacity
+### 5.5 Dynamic capacity
 1. Capacity must be zero or greater.
 2. Increasing capacity triggers promotion.
 3. Decreasing capacity does not remove existing enrollments.
@@ -94,7 +103,7 @@ Implement one bounded course-registration service supporting learner enrollment,
 6. New eligible learners may join the waitlist while no seat is available.
 7. A seat is available only when `enrolledCount < capacity`.
 
-### 5.5 Eligibility changes
+### 5.6 Eligibility changes
 Eligibility is checked when a learner requests enrollment and again when they reach the head for promotion. A learner who becomes ineligible while waiting remains in place and blocks the queue. When eligibility changes, an authorized caller may invoke the promotion-retry operation.
 
 ## 6. Non-functional requirements
@@ -136,6 +145,9 @@ Eligibility is checked when a learner requests enrollment and again when they re
 - AC-11: Explicit retry promotes the queue head if they have become eligible.
 - AC-12: Concurrent enrollment cannot overbook available seats.
 - AC-13: Invalid or repeated drops do not corrupt state.
+- AC-14: A valid offering can be created and duplicate offering IDs are rejected.
+- AC-15: A learner can be registered with explicit eligibility; duplicate IDs and invalid requests are rejected.
+- AC-16: A registered eligible learner can enroll in a newly created offering.
 
 ## 9. Definition of done
 
